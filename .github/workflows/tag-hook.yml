@@ -1,0 +1,65 @@
+name: Tag Push Workflow
+
+on:
+  push:
+    tags:
+      - 'development/mng/*'
+      - 'development/portal/*'
+      - 'development/batch/*'
+      - 'development/hawkcast/*'
+      - 'development/pg-admin/*'
+      - 'staging/mng/*'
+      - 'staging/portal/*'
+      - 'staging/batch/*'
+      - 'staging/hawkcast/*'
+      - 'production/mng/*'
+      - 'production/portal/*'
+      - 'production/batch/*'
+      - 'production/hawkcast/*'
+
+env:
+  DEFAULT_HOOK_BRANCH: main
+
+jobs:
+  webhook:
+    runs-on: ubuntu-latest
+    env:
+      PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+    #  - name: cisync true
+    #    if: "startsWith(github.event.head_commit.message, '[cisync]')"
+    #    run: |
+    #      echo "CISYNC=true" >> $GITHUB_ENV
+    #  - name: cisync false
+    #    if: "!startsWith(github.event.head_commit.message, '[cisync]')"
+    #    run: |
+    #      echo "CISYNC=false" >> $GITHUB_ENV
+
+      - name: check parameters
+        run: |
+          echo "GITHUB_REF_NAME: $GITHUB_REF_NAME"
+          echo "github.ref_name: ${{ github.ref_name }}"
+          echo "GITHUB_REF_TYPE: $GITHUB_REF_TYPE"
+          echo "github.ref_type: ${{ github.ref_type }}"
+      #    echo "CISYNC: $CISYNC"
+
+            #"branch": "'"${DEFAULT_HOOK_BRANCH}"'",
+      # tag pushの場合にCircleCIにPOSTする
+      - name: post to circleci
+        if:  |
+          github.ref_type == 'tag'
+        run: |
+          curl --request POST \
+            --url https://circleci.com/api/v2/project/github/ysakkk/testci/pipeline \
+            --header "Circle-Token: ${PERSONAL_ACCESS_TOKEN}" \
+            --header "content-type: application/json" \
+            --data '{
+              "tag": "${{ github.tef_name }}",
+              "parameters": {
+                "commit-hash": "'"${GITHUB_SHA}"'",
+                "github-ref-name": "'"${GITHUB_REF_NAME}"'",
+                "github-ref-type": "'"${GITHUB_REF_TYPE}"'"
+              }
+            }'
